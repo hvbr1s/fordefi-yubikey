@@ -6,9 +6,8 @@ This guide explains how to recover private keys from a Fordefi `backup_snapshot.
 
 The recovery process uses:
 - **YubiKey**: Hardware security token containing an RSA-2048 private key
-- **Fordefi recovery-tool**: Binary that decrypts the backup snapshot
-- **pkcs11_decrypt.sh**: Wrapper script that interfaces with the YubiKey
-- **run_recovery.sh**: Main script that orchestrates the recovery process
+- **Fordefi recovery-tool**: Binary that decrypts the backup snapshot, available [here](https://docs.fordefi.com/user-guide/backup-and-recover-private-keys/recovery/recover-private-keys#procedure)
+- **run_recovery.sh**: Main script that orchestrates the recovery process with the Yubikey
 
 ## Prerequisites
 
@@ -77,7 +76,7 @@ Replace `YOUR_PIN` with your actual YubiKey PIN (6-8 digits).
 - `> private_keys.csv` - Redirect output to CSV file
 - `2>&1` - Capture both stdout and stderr to the CSV file
 
-### How pkcs11_decrypt.sh Works
+### How run_recovery.sh Works
 
 The `run_recovery.sh` script accepts your PIN as a command-line argument:
 
@@ -142,11 +141,6 @@ The `private_keys.csv` file will contain your recovered private keys in CSV form
   - Verify you're providing the correct PIN
   - Try unplugging and re-inserting the YubiKey
   - Check PIN tries remaining: `ykman piv info`
-
-### Error: "crypto/aes: invalid key size"
-
-- **Cause**: Decrypted data is corrupted (usually due to stdout/stderr mixing)
-- **Solution**: This should be fixed in the current version of pkcs11_decrypt.sh. If you still see this, check that you're using the latest version of the scripts.
 
 ### Error: "Public key mismatch"
 
