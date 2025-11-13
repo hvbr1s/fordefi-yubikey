@@ -4,9 +4,6 @@
 # This script wraps pkcs11-tool to decrypt data using a YubiKey hardware token.
 # It's designed to be called by the Fordefi recovery-tool as a decrypt command.
 #
-# Usage: ./run_recovery.sh <PIN>
-#   PIN: YubiKey PIN (6-8 digits)
-#
 # How it works:
 # 1. Reads encrypted data from stdin (provided by recovery-tool)
 # 2. Decrypts the data using the YubiKey's RSA private key (PIV slot 9D, ID 03)
@@ -27,9 +24,9 @@ fi
 
 PIN="$1"
 
-# Validate PIN format (should be 6-8 digits)
-if ! [[ "$PIN" =~ ^[0-9]{6,8}$ ]]; then
-    echo "ERROR: Invalid PIN format. PIN must be 6-8 digits." >&2
+# Validate PIN format (should be 6-8 characters)
+if ! [[ "$PIN" =~ ^.{6,8}$ ]]; then
+    echo "ERROR: Invalid PIN format. PIN must be 6-8 characters." >&2
     exit 1
 fi
 
