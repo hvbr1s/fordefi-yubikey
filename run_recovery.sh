@@ -24,9 +24,9 @@ fi
 
 PIN="$1"
 
-# Validate PIN format (should be 6-8 digits)
-if ! [[ "$PIN" =~ ^[0-9]{6,8}$ ]]; then
-    echo "ERROR: Invalid PIN format. PIN must be 6-8 digits." >&2
+# Validate PIN format (should be 6-8 characters)
+if ! [[ "$PIN" =~ ^.{6,8}$ ]]; then
+    echo "ERROR: Invalid PIN format. PIN must be 6-8 characters." >&2
     exit 1
 fi
 

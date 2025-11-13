@@ -53,7 +53,7 @@ Ensure you have these files in your working directory:
 - `backup_snapshot.json` - Your Fordefi backup file
 - `recovery-tool` (or `recovery-tool.exe` on Windows) - Fordefi's recovery binary
 - `run_recovery.sh` - Main recovery script (macOS/Linux)
-- `run_recovery.bat` - Main recovery script (Windows) - **you must create this file** using the script provided in the "Windows (run_recovery.bat)" section below
+- `run_recovery.bat` - Main recovery script (Windows)
 
 ## YubiKey Setup
 
@@ -111,7 +111,7 @@ Execute the recovery-tool with your YubiKey PIN:
 ./recovery-tool public-key-recover -d './run_recovery.sh YOUR_PIN' -p 'backup_snapshot.json' > private_keys.csv 2>&1
 ```
 
-Replace `YOUR_PIN` with your actual YubiKey PIN (6-8 characters, numeric digits only for this tool).
+Replace `YOUR_PIN` with your actual YubiKey PIN (6-8 characters).
 
 **Example:**
 ```bash
@@ -153,7 +153,7 @@ The `run_recovery.sh` script accepts your PIN as a command-line argument:
 ```
 
 **Security features:**
-- PIN validation: Must be 6-8 numeric digits
+- PIN validation: Must be 6-8 characters
 - Error handling: Clear error messages if PIN is missing or invalid
 - No hardcoded credentials: PIN must be provided each time
 
@@ -165,55 +165,14 @@ The `run_recovery.sh` script accepts your PIN as a command-line argument:
 
 #### Windows (run_recovery.bat)
 
-For Windows users, create a `run_recovery.bat` file with the following content:
+The `run_recovery.bat` script works similarly to the bash version and accepts your PIN as a command-line argument.
 
-```batch
-@echo off
-setlocal EnableDelayedExpansion
+**Security features:**
+- PIN validation: Must be 6-8 characters
+- Error handling: Clear error messages if PIN is missing or invalid
+- No hardcoded credentials: PIN must be provided each time
 
-REM Validate PIN argument
-if "%~1"=="" (
-    echo Error: PIN required as first argument >&2
-    exit /b 1
-)
-
-set "PIN=%~1"
-
-REM Validate PIN format (6-8 digits)
-echo %PIN%| findstr /r "^[0-9][0-9][0-9][0-9][0-9][0-9]$" >nul
-if %errorlevel% equ 0 goto :valid_pin
-echo %PIN%| findstr /r "^[0-9][0-9][0-9][0-9][0-9][0-9][0-9]$" >nul
-if %errorlevel% equ 0 goto :valid_pin
-echo %PIN%| findstr /r "^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]$" >nul
-if %errorlevel% equ 0 goto :valid_pin
-
-echo Error: PIN must be 6-8 digits >&2
-exit /b 1
-
-:valid_pin
-REM Create temporary files for stdin/stdout
-set "TEMP_IN=%TEMP%\yubikey_input_%RANDOM%.bin"
-set "TEMP_OUT=%TEMP%\yubikey_output_%RANDOM%.bin"
-
-REM Read stdin to temp file
-powershell -Command "$input | Set-Content -Path '%TEMP_IN%' -Encoding Byte"
-
-REM Run pkcs11-tool
-set "PKCS11_MODULE=C:\Program Files\Yubico\YubiKey Manager\libykcs11.dll"
-set "PKCS11_TOOL=C:\Program Files\OpenSC Project\OpenSC\tools\pkcs11-tool.exe"
-
-"%PKCS11_TOOL%" --module "%PKCS11_MODULE%" --decrypt --mechanism RSA-PKCS-OAEP --pin %PIN% --input-file "%TEMP_IN%" --output-file "%TEMP_OUT%" --hash-algorithm SHA256 --mgf MGF1-SHA256 2>&1
-
-REM Output the result
-type "%TEMP_OUT%"
-
-REM Cleanup
-del /f /q "%TEMP_IN%" "%TEMP_OUT%" 2>nul
-
-endlocal
-```
-
-**Note**: Adjust the paths to `libykcs11.dll` and `pkcs11-tool.exe` if your installation directories differ.
+**Note**: Adjust the paths to `libykcs11.dll` and `pkcs11-tool.exe` in the batch file if your installation directories differ from the defaults.
 
 ### What Happens During Recovery
 
@@ -352,7 +311,7 @@ To use YubiKey with WSL, you need to enable USB passthrough:
 - **On-Device Decryption**: All decryption happens entirely on the YubiKey
 - **PIN Protection**: After 3 incorrect PIN attempts, the YubiKey will be locked
 - **Best Practices**:
-  - Use a strong, unique PIN (6-8 digits)
+  - Use a strong, unique PIN (6-8 characters)
   - Never share your PIN or commit it to version control
   - Consider using a secure method to store/retrieve the PIN (e.g., password manager)
   - Change the default PIN if you're using a factory-default YubiKey
