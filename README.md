@@ -5,26 +5,55 @@ This guide explains how to recover private keys from a Fordefi `backup_snapshot.
 ## Overview
 
 The recovery process uses:
-- **YubiKey**: Hardware security token containing an RSA-2048 private key
-- **Fordefi recovery-tool**: Binary that decrypts the backup snapshot, available [here](https://docs.fordefi.com/user-guide/backup-and-recover-private-keys/recovery/recover-private-keys#procedure)
-- **run_recovery.sh**: Main script that orchestrates the recovery process with the Yubikey
+- **YubiKey**: Hardware key containing an RSA-2048 private key
+- **Fordefi Recovery tool**: Binary that decrypts the backup snapshot, available to download [here](https://docs.fordefi.com/user-guide/backup-and-recover-private-keys/recovery/recover-private-keys#procedure)
+- **run_recovery.sh**: Main script that orchestrates the recovery process with the YubiKey
 
 ## Prerequisites
 
-### 1. Install Required Tools
+### 1. Install Required Tools and Dependencies
+
+#### macOS
 
 ```bash
 brew install yubico-piv-tool
 brew install opensc
-brew install libp11
 ```
+
+#### Linux (Ubuntu/Debian)
+
+```bash
+sudo apt-get update
+sudo apt-get install -y yubico-piv-tool opensc libengine-pkcs11-openssl
+```
+
+#### Linux (Fedora/RHEL/CentOS)
+
+```bash
+sudo dnf install -y yubico-piv-tool opensc engine-pkcs11
+```
+
+#### Windows
+
+1. **Download and install YubiKey Manager**:
+   - Download from [https://www.yubico.com/support/download/yubikey-manager/](https://www.yubico.com/support/download/yubikey-manager/)
+   - Run the installer and follow the installation wizard
+
+2. **Download and install OpenSC**:
+   - Download from [https://github.com/OpenSC/OpenSC/releases](https://github.com/OpenSC/OpenSC/releases)
+   - Run the installer and follow the installation wizard
+
+3. **Add to PATH** (if not automatically added):
+   - Add `C:\Program Files\Yubico\YubiKey Manager` to your PATH environment variable
+   - Add `C:\Program Files\OpenSC Project\OpenSC\tools` to your PATH environment variable
 
 ### 2. Required Files
 
 Ensure you have these files in your working directory:
 - `backup_snapshot.json` - Your Fordefi backup file
-- `recovery-tool` - Fordefi's recovery binary
-- `run_recovery.sh` - Main recovery script
+- `recovery-tool` (or `recovery-tool.exe` on Windows) - Fordefi's recovery binary
+- `run_recovery.sh` - Main recovery script (macOS/Linux)
+- `run_recovery.bat` - Main recovery script (Windows) - **you must create this file** using the script provided in the "Windows (run_recovery.bat)" section below
 
 ## YubiKey Setup
 
@@ -42,11 +71,30 @@ This generates an RSA-2048 key pair in PIV slot 9D (Key Management) and exports 
 
 Check that your YubiKey is properly configured:
 
+#### macOS
+
 ```bash
 pkcs11-tool --module /opt/homebrew/lib/libykcs11.dylib --list-objects --pin YOUR_PIN
 ```
 
-You should see:
+#### Linux
+
+```bash
+pkcs11-tool --module /usr/lib/x86_64-linux-gnu/libykcs11.so --list-objects --pin YOUR_PIN
+```
+
+**Note**: The library path may vary by distribution:
+
+- Ubuntu/Debian: `/usr/lib/x86_64-linux-gnu/libykcs11.so`
+- Fedora/RHEL: `/usr/lib64/libykcs11.so`
+
+#### Windows (PowerShell)
+
+```powershell
+& "C:\Program Files\OpenSC Project\OpenSC\tools\pkcs11-tool.exe" --module "C:\Program Files\Yubico\YubiKey Manager\libykcs11.dll" --list-objects --pin YOUR_PIN
+```
+
+**Expected Output (all platforms):**
 - **Private Key Object**: RSA key in slot 9D with ID 03, labeled "Private key for Key Management"
 - **Usage**: decrypt, sign
 - **Type**: RSA 2048 bits
@@ -57,15 +105,33 @@ You should see:
 
 Execute the recovery-tool with your YubiKey PIN:
 
+#### macOS / Linux
+
 ```bash
 ./recovery-tool public-key-recover -d './run_recovery.sh YOUR_PIN' -p 'backup_snapshot.json' > private_keys.csv 2>&1
 ```
 
-Replace `YOUR_PIN` with your actual YubiKey PIN (6-8 digits).
+Replace `YOUR_PIN` with your actual YubiKey PIN (6-8 characters, numeric digits only for this tool).
 
 **Example:**
 ```bash
 ./recovery-tool public-key-recover -d './run_recovery.sh 123456' -p 'backup_snapshot.json' > private_keys.csv 2>&1
+```
+
+#### Windows (PowerShell)
+
+For Windows, you'll need to create a `run_recovery.bat` script (see Windows-specific scripts section below) or use the bash script with WSL (Windows Subsystem for Linux).
+
+**Using PowerShell with .bat script:**
+
+```powershell
+.\recovery-tool.exe public-key-recover -d 'run_recovery.bat YOUR_PIN' -p 'backup_snapshot.json' > private_keys.csv 2>&1
+```
+
+**Using WSL:**
+
+```bash
+./recovery-tool public-key-recover -d './run_recovery.sh YOUR_PIN' -p 'backup_snapshot.json' > private_keys.csv 2>&1
 ```
 
 ### Command Breakdown
@@ -76,7 +142,9 @@ Replace `YOUR_PIN` with your actual YubiKey PIN (6-8 digits).
 - `> private_keys.csv` - Redirect output to CSV file
 - `2>&1` - Capture both stdout and stderr to the CSV file
 
-### How run_recovery.sh Works
+### How the Recovery Script Works
+
+#### macOS / Linux (run_recovery.sh)
 
 The `run_recovery.sh` script accepts your PIN as a command-line argument:
 
@@ -85,7 +153,7 @@ The `run_recovery.sh` script accepts your PIN as a command-line argument:
 ```
 
 **Security features:**
-- PIN validation: Must be 6-8 digits
+- PIN validation: Must be 6-8 numeric digits
 - Error handling: Clear error messages if PIN is missing or invalid
 - No hardcoded credentials: PIN must be provided each time
 
@@ -94,6 +162,58 @@ The `run_recovery.sh` script accepts your PIN as a command-line argument:
 2. Read encrypted data from stdin (provided by recovery-tool)
 3. Call pkcs11-tool with your PIN to decrypt using the YubiKey
 4. Output clean decrypted data to stdout (consumed by recovery-tool)
+
+#### Windows (run_recovery.bat)
+
+For Windows users, create a `run_recovery.bat` file with the following content:
+
+```batch
+@echo off
+setlocal EnableDelayedExpansion
+
+REM Validate PIN argument
+if "%~1"=="" (
+    echo Error: PIN required as first argument >&2
+    exit /b 1
+)
+
+set "PIN=%~1"
+
+REM Validate PIN format (6-8 digits)
+echo %PIN%| findstr /r "^[0-9][0-9][0-9][0-9][0-9][0-9]$" >nul
+if %errorlevel% equ 0 goto :valid_pin
+echo %PIN%| findstr /r "^[0-9][0-9][0-9][0-9][0-9][0-9][0-9]$" >nul
+if %errorlevel% equ 0 goto :valid_pin
+echo %PIN%| findstr /r "^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]$" >nul
+if %errorlevel% equ 0 goto :valid_pin
+
+echo Error: PIN must be 6-8 digits >&2
+exit /b 1
+
+:valid_pin
+REM Create temporary files for stdin/stdout
+set "TEMP_IN=%TEMP%\yubikey_input_%RANDOM%.bin"
+set "TEMP_OUT=%TEMP%\yubikey_output_%RANDOM%.bin"
+
+REM Read stdin to temp file
+powershell -Command "$input | Set-Content -Path '%TEMP_IN%' -Encoding Byte"
+
+REM Run pkcs11-tool
+set "PKCS11_MODULE=C:\Program Files\Yubico\YubiKey Manager\libykcs11.dll"
+set "PKCS11_TOOL=C:\Program Files\OpenSC Project\OpenSC\tools\pkcs11-tool.exe"
+
+"%PKCS11_TOOL%" --module "%PKCS11_MODULE%" --decrypt --mechanism RSA-PKCS-OAEP --pin %PIN% --input-file "%TEMP_IN%" --output-file "%TEMP_OUT%" --hash-algorithm SHA256 --mgf MGF1-SHA256 2>&1
+
+REM Output the result
+type "%TEMP_OUT%"
+
+REM Cleanup
+del /f /q "%TEMP_IN%" "%TEMP_OUT%" 2>nul
+
+endlocal
+```
+
+**Note**: Adjust the paths to `libykcs11.dll` and `pkcs11-tool.exe` if your installation directories differ.
 
 ### What Happens During Recovery
 
@@ -149,6 +269,8 @@ The `private_keys.csv` file will contain your recovered private keys in CSV form
 
 ### YubiKey Not Found
 
+#### macOS
+
 ```bash
 # List available PKCS11 slots
 pkcs11-tool --module /opt/homebrew/lib/libykcs11.dylib --list-slots
@@ -156,6 +278,72 @@ pkcs11-tool --module /opt/homebrew/lib/libykcs11.dylib --list-slots
 # Check YubiKey PIV info
 ykman piv info
 ```
+
+#### Linux
+
+```bash
+# List available PKCS11 slots
+pkcs11-tool --module /usr/lib/x86_64-linux-gnu/libykcs11.so --list-slots
+
+# Check YubiKey PIV info
+ykman piv info
+```
+
+#### Windows (PowerShell)
+
+```powershell
+# List available PKCS11 slots
+& "C:\Program Files\OpenSC Project\OpenSC\tools\pkcs11-tool.exe" --module "C:\Program Files\Yubico\YubiKey Manager\libykcs11.dll" --list-slots
+
+# Check YubiKey PIV info
+ykman piv info
+```
+
+### Platform-Specific Issues
+
+#### Linux: Permission Denied
+
+If you get permission errors accessing the YubiKey:
+
+```bash
+# Add your user to the appropriate group
+sudo usermod -a -G pcscd $USER
+
+# Create udev rules for YubiKey
+sudo wget -O /etc/udev/rules.d/70-yubikey.rules https://raw.githubusercontent.com/Yubico/yubikey-manager/main/resources/70-yubikey.rules
+
+# Reload udev rules
+sudo udevadm control --reload-rules && sudo udevadm trigger
+
+# Log out and log back in for group changes to take effect
+```
+
+#### Windows: Module Not Found
+
+If you get "module not found" errors:
+
+1. Verify installation paths:
+   - YubiKey Manager: `C:\Program Files\Yubico\YubiKey Manager\`
+   - OpenSC: `C:\Program Files\OpenSC Project\OpenSC\`
+
+2. Check PATH environment variable includes these directories
+
+3. Try running PowerShell as Administrator
+
+#### WSL (Windows Subsystem for Linux)
+
+To use YubiKey with WSL, you need to enable USB passthrough:
+
+1. Install usbipd-win on Windows: [https://github.com/dorssel/usbipd-win](https://github.com/dorssel/usbipd-win)
+2. In Windows PowerShell (as Administrator):
+
+   ```powershell
+   usbipd list
+   usbipd bind --busid <BUSID>
+   usbipd attach --wsl --busid <BUSID>
+   ```
+
+3. In WSL, install required tools as per Linux instructions above
 
 ## Security Notes
 
@@ -187,9 +375,19 @@ ykman piv info
 
 ## Files Reference
 
-| File | Purpose |
-|------|---------|
-| `backup_snapshot.json` | Encrypted backup containing key shares |
-| `recovery-tool` | Fordefi binary that orchestrates recovery |
-| `run_recovery.sh` | Main script that runs the recovery process |
-| `private_keys.csv` | Output file containing recovered keys |
+| File | Purpose | Platform |
+|------|---------|----------|
+| `backup_snapshot.json` | Encrypted backup containing key shares | All |
+| `recovery-tool` / `recovery-tool.exe` | Fordefi binary that orchestrates recovery | All |
+| `run_recovery.sh` | Main recovery script for Unix-like systems | macOS, Linux |
+| `run_recovery.bat` | Main recovery script for Windows | Windows |
+| `private_keys.csv` | Output file containing recovered keys | All |
+
+## Platform Compatibility
+
+| Feature | macOS | Linux | Windows |
+|---------|-------|-------|---------|
+| Native support | ✓ | ✓ | ✓ (with .bat script) |
+| WSL support | N/A | N/A | ✓ |
+| YubiKey Manager CLI | ✓ | ✓ | ✓ |
+| OpenSC/PKCS11 | ✓ | ✓ | ✓ |

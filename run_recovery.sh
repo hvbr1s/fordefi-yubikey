@@ -4,9 +4,6 @@
 # This script wraps pkcs11-tool to decrypt data using a YubiKey hardware token.
 # It's designed to be called by the Fordefi recovery-tool as a decrypt command.
 #
-# Usage: ./run_recovery.sh <PIN>
-#   PIN: YubiKey PIN (6-8 digits)
-#
 # How it works:
 # 1. Reads encrypted data from stdin (provided by recovery-tool)
 # 2. Decrypts the data using the YubiKey's RSA private key (PIV slot 9D, ID 03)
